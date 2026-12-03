@@ -1,6 +1,6 @@
 # ClaimSense AI: Engagement Charter
 
-*Version 0.1, 2026-11-16. Milestone 1, discovery and scoping.*
+*Version 0.2, 2026-12-02 (first issued 2026-11-16). Milestone 1, discovery and scoping.*
 
 ## 1. Client and engagement
 A motor insurer has engaged us for a five-week forward-deployed engagement, from discovery to
@@ -29,12 +29,17 @@ reading tasks.
 ## 3. Client systems and integration points
 | System | What we need from it | Integration point (proposed) | Access |
 |---|---|---|---|
-| **Claims management** | claim record, loss narrative, claimant, status, assigned adjuster | REST read of claim by ID; write-back of draft decision (idempotent, keyed on claim ID + version) | read + one guarded write |
-| **Policy administration** | policy record, in-force dates, cover type, limits, excess, clause IDs | REST read of policy by number; clause wording exported into a searchable policy-clause corpus | read only |
-| **Document store** | photos, repair estimates, police reports, medical notes, statements | list and fetch documents by claim ID; text extracted for the model | read only |
+| **Claims management** | claim ID, policy ID, vehicle, incident date, type and description, damage, repair estimate and actual cash value (USD), injury and police flags, assigned adjuster, fraud score, status | REST read of claim by ID; write-back of draft decision (idempotent, keyed on claim ID + version) | read + one guarded write |
+| **Policy administration** | policy holder, vehicle, coverage type, collision and comprehensive flags and deductibles, liability and medical payments limits, status, start and end dates, clause wording | REST read of policy by ID; clause wording exported into a searchable policy-clause corpus | read only |
+| **Document store** | first notice of loss, damage photos, repair estimates, police reports, medical reports, witness statements, rental receipts, with OCR status | list and fetch documents by claim ID; text available once OCR is complete | read only |
+
+**Data basis:** the course's example CSVs (Texas motor policies, USD, incidents in 2024). They carry no
+clause wording and no document text, so both are generated synthetically by
+`scripts/generate_synthetic.py`. Discrepancies found in the data are listed in `open-questions.md`.
 
 All three are reached **only** through a participant-owned data-access service with
-authentication. Access control is checked in code before any agent is invoked.
+authentication. A user is entitled to a claim only if they are its assigned adjuster. Access control is
+checked in code before any agent is invoked.
 
 ## 4. Fixed constraints (not subject to design)
 1. **Deterministic operations are code.** Identity, access control, policy dates and monetary
@@ -55,4 +60,4 @@ Measured by the four quantified criteria and two guardrails in `success-criteria
 
 ## 7. Related artefacts
 `stakeholders.md` (stakeholders and RACI) · `success-criteria.md` · `integrations.md` (integration
-inventory) · `../../DECISIONS.md` · `../../evals/m1_seed_cases.jsonl`
+inventory) · `open-questions.md` · `../../DECISIONS.md` · `../../evals/m1_seed_cases.jsonl`
