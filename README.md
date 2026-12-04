@@ -211,6 +211,9 @@ These cases are the starting point for the 150-case suite in Milestone 5. Incons
 ```
 claimsense/
 ├── README.md
+├── CLAUDE.md
+├── app/                           (claims viewer)
+├── tests/
 ├── DECISIONS.md
 ├── data/
 │   ├── claimsense_claims.csv      (course example data)
@@ -234,7 +237,7 @@ claimsense/
     └── generate_synthetic.py
 ```
 
-Folders for application code, containers, CI and infrastructure will be added from Milestone 2 onward.
+Folders for containers, CI and infrastructure will be added from Milestone 2 onward.
 
 ## Reproducing Milestone 1
 
@@ -248,6 +251,17 @@ jupyter notebook notebooks/ClaimSense_M1_Discovery.ipynb    # then Run All
 ```
 
 Every section checks itself and prints `OK - ...` when it passes. The final cell confirms that all Milestone 1 deliverables exist and meet the brief's requirements. The notebook writes straight to `DECISIONS.md`, `docs/charter/` and `evals/`, so edit those through the notebook.
+
+## Claims viewer
+
+A small FastAPI front end for reading the claim files: the claim, its policy, documents, clause wording and the checks computed in code. It makes no decision.
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/uvicorn app.main:app --reload     # then open http://127.0.0.1:8000
+```
+
+Pick an adjuster to see the claims assigned to them. Other claims are refused, and every access is written to `logs/audit.jsonl`. **The sign-in checks no password**: it is a stand-in until Milestone 4, so run the viewer on your own machine only.
 
 ## Next: Milestone 2
 

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Choose an adjuster</h1>
+<p>Stand-in sign-in: no password is checked. You will see only the claims assigned to that adjuster.</p>
+<form method="post" action="/login">
+  <label for="user">Adjuster</label>
+  <select id="user" name="user">
+    {% for name in users %}<option value="{{ name }}">{{ name }}</option>{% endfor %}
+  </select>
+  <button>Continue</button>
+</form>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Your claims ({{ claims|length }})</h1>
+<div class="scroll">
+<table>
+  <tr><th>Claim</th><th>Incident</th><th>Type</th><th>Estimate</th><th>Record status</th><th>Policy period <span class="tag">CODE</span></th></tr>
+  {% for c in claims %}
+  <tr>
+    <td><a href="/claims/{{ c.claim_id }}">{{ c.claim_id }}</a></td>
+    <td>{{ c.incident_date }}</td>
+    <td>{{ c.incident_type }}</td>
+    <td>{{ c.repair_estimate_usd|usd }}</td>
+    <td>{{ c.claim_status }}</td>
+    <td>{% if c.in_period %}Within{% else %}<span class="warn">Outside</span>{% endif %}</td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% endblock %}

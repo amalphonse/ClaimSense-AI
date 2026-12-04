@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}ClaimSense{% endblock %}</title>
+  <style>
+    :root { color-scheme: light dark; --line: #8884; --muted: #777; --warn: #b45309; --code: #2563eb; }
+    body { font: 15px/1.5 system-ui, sans-serif; max-width: 62rem; margin: 0 auto; padding: 1rem; }
+    header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); padding-bottom: .5rem; }
+    header form { margin: 0; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .scroll { overflow-x: auto; }
+    .card { border: 1px solid var(--line); border-radius: 8px; padding: .2rem 1rem 1rem; margin: 1rem 0; }
+    .muted { color: var(--muted); }
+    .warn { color: var(--warn); font-weight: 600; }
+    .tag { font-size: .7rem; font-weight: 700; border: 1px solid var(--code); color: var(--code); border-radius: 4px; padding: 0 .35rem; vertical-align: middle; }
+    button, select { font: inherit; padding: .25rem .6rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <strong><a href="/">ClaimSense</a></strong>
+    {% if user %}
+    <form method="post" action="/logout">Signed in as <b>{{ user }}</b> <button>Switch user</button></form>
+    {% endif %}
+  </header>
+  <p class="muted">Development viewer on synthetic data. It shows the file and makes no decision.</p>
+  {% block body %}{% endblock %}
+</body>
+</html>
