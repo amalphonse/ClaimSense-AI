@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}{{ claim.claim_id }} · ClaimSense{% endblock %}
+{% block body %}
+<p><a href="/">&larr; Your claims</a></p>
+<h1>{{ claim.claim_id }}: {{ claim.incident_type }}</h1>
+
+<section class="card">
+  <h2>Checks <span class="tag">CODE</span></h2>
+  <ul>
+    <li>Incident {{ claim.incident_date }} is
+      {% if facts.in_period %}within{% else %}<span class="warn">outside</span>{% endif %}
+      the policy period {{ policy.policy_start }} to {{ policy.policy_end }}.</li>
+    <li>Estimate is {{ facts.estimate_percent }}% of actual cash value.
+      {% if facts.high_value %}<span class="warn">At or above the proposed {{ facts.threshold }}% total loss threshold.</span>{% endif %}</li>
+    {% for h in facts.history %}
+    <li>Earlier claim on this vehicle: {{ h.claim_id }}, {{ h.incident_date }} ({{ h.days_before }} days before).
+      {% if h.flagged %}<span class="warn">Flagged: total-loss-level estimate shortly before this incident.</span>{% endif %}</li>
+    {% else %}
+    <li>No earlier claim on this vehicle.</li>
+    {% endfor %}
+  </ul>
+</section>
+
+<section class="card">
+  <h2>Claim</h2>
+  <p>{{ claim.incident_description }}</p>
+  <table>
+    <tr><th>Damage</th><td>{{ claim.damage_description }}</td></tr>
+    <tr><th>Vehicle</th><td>{{ claim.vehicle_year }} {{ claim.vehicle_make }} {{ claim.vehicle_model }} (VIN {{ claim.vehicle_vin }})</td></tr>
+    <tr><th>Repair estimate</th><td>{{ claim.repair_estimate_usd|usd }}</td></tr>
+    <tr><th>Actual cash value</th><td>{{ claim.vehicle_acv_usd|usd }}</td></tr>
+    <tr><th>Injuries reported</th><td>{{ claim.injuries_reported }}</td></tr>
+    <tr><th>Police report filed</th><td>{{ claim.police_report_filed }}</td></tr>
+    <tr><th>Fraud score</th><td>{{ claim.fraud_risk_score }} <span class="muted">(one input, never the trigger)</span></td></tr>
+    <tr><th>Record status</th><td>{{ claim.claim_status }}</td></tr>
+  </table>
+</section>
+
+<section class="card">
+  <h2>Policy {{ policy.policy_id }}</h2>
+  <table>
+    <tr><th>Policyholder</th><td>{{ policy.holder_first }} {{ policy.holder_last }}</td></tr>
+    <tr><th>Cover</th><td>{{ policy.coverage_type }} (collision: {{ policy.collision_coverage }}, comprehensive: {{ policy.comprehensive_coverage }})</td></tr>
+    <tr><th>Deductibles</th><td>collision {{ policy.collision_deductible_usd }}, comprehensive {{ policy.comprehensive_deductible_usd }}</td></tr>
+    <tr><th>Liability limit</th><td>{{ policy.liability_limit }}</td></tr>
+    <tr><th>Medical payments limit</th><td>{{ policy.medpay_limit_usd|usd }}</td></tr>
+    <tr><th>Record status</th><td>{{ policy.policy_status }}</td></tr>
+  </table>
+</section>
+
+<section class="card">
+  <h2>Documents ({{ documents|length }})</h2>
+  {% for d in documents %}
+  <details>
+    <summary>{{ d.document_id }} · {{ d.document_type }} · {{ d.upload_date }}
+      {% if not d.text %}<span class="warn">awaiting OCR</span>{% endif %}</summary>
+    <p>{{ d.text or "No text is available yet." }}</p>
+  </details>
+  {% endfor %}
+</section>
+
+<section class="card">
+  <h2>Clause wording for this cover type</h2>
+  <p class="muted">Listed by cover type. Which clauses decide the claim is a judgment this viewer does not make.</p>
+  {% for c in clauses %}
+  <details>
+    <summary>{{ c.clause_id }} · {{ c.title }}</summary>
+    <p>{{ c.text }}</p>
+  </details>
+  {% endfor %}
+</section>
+{% endblock %}

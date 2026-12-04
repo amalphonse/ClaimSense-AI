@@ -1,0 +1,73 @@
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app import repository as repo
+from app.main import app
+
+
+@pytest.fixture
+def audit_log(tmp_path, monkeypatch):
+    path = tmp_path / 'audit.jsonl'
+    monkeypatch.setenv('CLAIMSENSE_AUDIT_LOG', str(path))
+    return path
+
+
+def signed_in(user):
+    client = TestClient(app)
+    client.post('/login', data={'user': user})
+    return client
+
+
+def records(path):
+    return [json.loads(line) for line in path.read_text().splitlines()]
+
+
+def test_every_claim_opens_for_its_adjuster(audit_log):
+    for claim_id, claim in repo.CLAIMS.items():
+        response = signed_in(claim['assigned_adjuster']).get(f'/claims/{claim_id}')
+        assert response.status_code == 200, claim_id
+        assert claim_id in response.text
+
+
+def test_list_shows_only_own_claims(audit_log):
+    text = signed_in('alice').get('/').text
+    for claim_id, claim in repo.CLAIMS.items():
+        assert (claim_id in text) == (claim['assigned_adjuster'] == 'alice'), claim_id
+
+
+def test_two_users_same_claim(audit_log):
+    granted = signed_in('alice').get('/claims/CLM-2024-1800')
+    denied = signed_in('bob').get('/claims/CLM-2024-1800')
+    assert granted.status_code == 200 and 'Morrison' in granted.text
+    assert denied.status_code == 403
+    for leaked in ('CLM-2024-1800', 'Morrison', 'Camry', '3,200'):
+        assert leaked not in denied.text
+    assert [(r['user'], r['resource'], r['result']) for r in records(audit_log) if r['action'] == 'view_claim'] == [
+        ('alice', 'CLM-2024-1800', 'GRANTED'), ('bob', 'CLM-2024-1800', 'DENIED')]
+
+
+def test_unknown_claim_looks_like_a_refusal(audit_log):
+    assert signed_in('alice').get('/claims/CLM-0000-0000').status_code == 403
+
+
+@pytest.mark.parametrize('cookie', [None, 'mallory'])
+def test_no_valid_user_gets_no_data(audit_log, cookie):
+    client = TestClient(app, cookies={'claimsense_user': cookie} if cookie else None)
+    response = client.get('/claims/CLM-2024-1800', follow_redirects=False)
+    assert response.status_code == 303 and 'Morrison' not in response.text
+    assert records(audit_log)[-1]['result'] == 'DENIED'
+
+
+def test_code_checks():
+    assert repo.claim_file('CLM-2024-2530')['facts']['in_period'] is False
+    history = repo.claim_file('CLM-2024-3041')['facts']['history']
+    assert [(h['claim_id'], h['flagged']) for h in history] == [('CLM-2024-1946', True)]
+    assert set(history[0]) == {'claim_id', 'incident_date', 'days_before', 'flagged'}
+
+
+def test_pending_documents_have_no_text():
+    for claim_id in repo.CLAIMS:
+        for document in repo.claim_file(claim_id)['documents']:
+            assert (document['text'] is None) == (document['ocr_status'] == 'Pending')

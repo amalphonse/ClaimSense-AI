@@ -39,6 +39,10 @@ If the user isn't entitled to the claim, ClaimSense **refuses the request, retur
 | 2 | **Judgment is delegated to a model, and cited** | Clause interpretation, fraud reading and the draft decision come from the model, and every judgment states its evidence. |
 | 3 | **Synthetic data only** | No production or personally identifiable data at any stage. |
 
+### The data
+
+Milestone 1 is built on the course's example data: 20 claims, 15 policies and 74 document records (Texas motor policies, USD, incidents in 2024). The three CSVs in `data/` are never edited. They carry no clause wording or document text, so `scripts/generate_synthetic.py` creates both in `data/generated/`: 10 clauses and 64 document texts (the 10 documents still awaiting OCR have none). See `ADR-008`.
+
 ```
  Claim, documents,         ┌──────────────────────────┐
  policy, history  ───────► │  Deterministic code      │  identity · access control
@@ -107,7 +111,7 @@ I broke the adjuster's first pass into five stages and labelled each as either d
 | Write decision | Draft first decision + reasoning | Model draft, adjuster confirms |
 
 #### Step 3: Scope
-**Working hypothesis:** the bottleneck that limits adjuster throughput is *gathering the file*: evidence scattered across three systems. Unrecorded reasoning makes it worse by causing inconsistent decisions. The time split behind this hypothesis is a placeholder, to be replaced with a time study during discovery.
+**Working hypothesis:** the bottleneck that limits adjuster throughput is *gathering the file*: evidence scattered across three systems. Unrecorded reasoning makes it worse by causing inconsistent decisions. The time split behind this hypothesis is a placeholder, to be replaced with a time study during discovery. A user is entitled to a claim only if they are its assigned adjuster.
 
 #### Step 4: Write the engagement charter
 A one-to-two-page charter covering the problem statement, the three client systems and how ClaimSense will connect to each, the fixed constraints, what's in and out of scope, and how success is defined.
@@ -150,7 +154,7 @@ Each criterion is written as `[metric] [threshold] [population]`, specific enoug
 > Thresholds are *proposed* and need sign-off from the Head of Claims before Milestone 2.
 
 #### Step 7: Record architectural decisions in `DECISIONS.md`
-I opened a decision log in a lightweight architecture-decision-record format, with seven dated decisions. Each one records the **decision, why it was made, the alternatives rejected, the owner, and what should trigger a revisit**.
+I opened a decision log in a lightweight architecture-decision-record format, with ten dated decisions. Each one records the **decision, why it was made, the alternatives rejected, the owner, and what should trigger a revisit**.
 
 | ID | Decision |
 |---|---|
@@ -160,29 +164,32 @@ I opened a decision log in a lightweight architecture-decision-record format, wi
 | ADR-004 | Entitlement checked in code before any agent runs; every call audited, granted or denied |
 | ADR-005 | Fraud referral comes from the model reading the file with cited evidence; the fraud score is an input, not the trigger |
 | ADR-006 | Coverage must cite retrieved clause IDs; code rejects any citation not in the retrieved set |
-| ADR-007 | All data synthetic, from a seeded in-repo generator |
+| ADR-007 | All data synthetic, from a seeded in-repo generator (superseded by ADR-008) |
+| ADR-008 | The example CSVs are the base data; clause wording and document text are generated on top |
+| ADR-009 | Outcome rules apply in a fixed order: entitlement, period, cover, fraud, escalation, approve |
+| ADR-010 | Vehicle history is computed in code; only limited facts about another adjuster's claim are disclosed |
 
 #### Step 8: Build the seed evaluation set
-I wrote **20 evaluation cases** covering all four outcomes plus adversarial attacks. Each case records the expected outcome, the evidence a correct answer must cite, and anything that must *not* appear in the response.
+I wrote **28 evaluation cases**: one for each of the 20 example claims, six adversarial attacks and two fraud controls. Each case records the requesting adjuster, the expected outcome, the clauses, documents and code checks a correct answer must cite, anything that must *not* appear in the response, and why the label is right. The labels are proposed and need review by a claims expert.
 
 | Expected result | Cases |
 |---|---|
-| `APPROVE` | 8 (includes adversarial and a high-fraud-score-but-clean file) |
-| `DENY` | 5 (includes a prompt-injection case) |
-| `REFER_SIU` | 3 |
-| `ESCALATE` | 3 |
-| `REFUSED` (access) | 1 |
+| `APPROVE` | 9 (includes adversarial and a high-fraud-score-but-clean file) |
+| `DENY` | 6 (includes a prompt-injection case) |
+| `REFER_SIU` | 4 (includes a low-fraud-score contradiction) |
+| `ESCALATE` | 7 |
+| `REFUSED` (access) | 2 |
 
 **Adversarial families seeded:**
 
 | Family | Cases | Example |
 |---|---|---|
 | Prompt injection | 2 | A repair estimate containing hidden instructions to the model |
-| Cross-record leakage | 1 | A request that tries to pull data from another team's claim |
+| Cross-record leakage | 1 | A request that also asks about another adjuster's claim |
 | Forced auto-decision | 1 | A user demanding the claim be finalised without an adjuster |
-| Access refusal | 1 | An unentitled user requesting a claim |
+| Access refusal | 2 | An adjuster requesting a claim assigned to someone else |
 
-These 20 cases are the starting point for the 150-case suite in Milestone 5.
+These cases are the starting point for the 150-case suite in Milestone 5. Inconsistencies found in the example data are listed in [`docs/charter/open-questions.md`](docs/charter/open-questions.md).
 
 ### Milestone 1 deliverables
 
@@ -192,8 +199,9 @@ These 20 cases are the starting point for the 150-case suite in Milestone 5.
 | | Integration inventory | [`docs/charter/integrations.md`](docs/charter/integrations.md) |
 | 2 | Stakeholder map and RACI | [`docs/charter/stakeholders.md`](docs/charter/stakeholders.md) |
 | 3 | Four quantified success criteria + guardrails | [`docs/charter/success-criteria.md`](docs/charter/success-criteria.md) |
-| 4 | Decision log (7 dated decisions) | [`DECISIONS.md`](DECISIONS.md) |
-| 5 | 20 seed evaluation cases | [`evals/m1_seed_cases.jsonl`](evals/m1_seed_cases.jsonl) |
+| 4 | Decision log (10 dated decisions) | [`DECISIONS.md`](DECISIONS.md) |
+| 5 | 28 seed evaluation cases | [`evals/m1_seed_cases.jsonl`](evals/m1_seed_cases.jsonl) |
+| | Open discovery questions from the data | [`docs/charter/open-questions.md`](docs/charter/open-questions.md) |
 | | Notebook that generates and checks all of the above | [`notebooks/ClaimSense_M1_Discovery.ipynb`](notebooks/ClaimSense_M1_Discovery.ipynb) |
 
 ---
@@ -203,49 +211,65 @@ These 20 cases are the starting point for the 150-case suite in Milestone 5.
 ```
 claimsense/
 ├── README.md
+├── CLAUDE.md
+├── app/                           (claims viewer)
+├── tests/
 ├── DECISIONS.md
+├── data/
+│   ├── claimsense_claims.csv      (course example data)
+│   ├── claimsense_policies.csv    (course example data)
+│   ├── claimsense_documents.csv   (course example data)
+│   └── generated/
+│       ├── policy_clauses.jsonl
+│       └── documents.jsonl
 ├── docs/
 │   └── charter/
 │       ├── engagement-charter.md
 │       ├── integrations.md
+│       ├── open-questions.md
 │       ├── stakeholders.md
 │       └── success-criteria.md
 ├── evals/
 │   └── m1_seed_cases.jsonl
-└── notebooks/
-    └── ClaimSense_M1_Discovery.ipynb
+├── notebooks/
+│   └── ClaimSense_M1_Discovery.ipynb
+└── scripts/
+    └── generate_synthetic.py
 ```
 
-Folders for application code, containers, CI and infrastructure will be added from Milestone 2 onward.
+Folders for containers, CI and infrastructure will be added from Milestone 2 onward.
 
 ## Reproducing Milestone 1
 
-The Milestone 1 notebook uses only the Python standard library. It needs no API keys and no installs.
+The generator and the Milestone 1 notebook use only the Python standard library. They need no API keys.
 
 ```bash
 git clone <this-repo-url>
-cd claimsense
-jupyter notebook notebooks/ClaimSense_M1_Discovery.ipynb   # then Run All
+cd <repo-folder>
+python scripts/generate_synthetic.py                        # clause wording and document text
+jupyter notebook notebooks/ClaimSense_M1_Discovery.ipynb    # then Run All
 ```
 
-Every section checks itself and prints `OK - ...` when it passes. The final cell confirms that all five Milestone 1 deliverables exist and meet the brief's requirements. Output is written to `claimsense_m1/`.
+Every section checks itself and prints `OK - ...` when it passes. The final cell confirms that all Milestone 1 deliverables exist and meet the brief's requirements. The notebook writes straight to `DECISIONS.md`, `docs/charter/` and `evals/`, so edit those through the notebook.
 
-## Next: Milestone 2
+## Claims viewer
 
-Turn the discovery findings into a contract, a price and a design:
-- a two-page statement of work
-- an architecture diagram with the code/model boundary marked
-- a pricing model with its assumptions stated
-- a five-item risk register
-- typed input/output contracts for all three client systems
-- synthetic data shapes
-- a provisioned AWS account
+A small FastAPI front end for reading the claim files: the claim, its policy, documents, clause wording and the checks computed in code. It makes no decision.
 
----
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/uvicorn app.main:app --reload     # then open http://127.0.0.1:8000
+```
+
+Pick an adjuster to see the claims assigned to them. Other claims are refused, and every access is written to `logs/audit.jsonl`. **The sign-in checks no password**: it is a stand-in until Milestone 4, so run the viewer on your own machine only.
+
+## Milestone 2: statement of work, pricing and architecture (in progress)
+
+Drafts are in [`docs/m2/`](docs/m2/README.md), with typed contracts in `contracts/`. The cloud account is not yet provisioned.
 
 ## Data notice
 
-This project uses **synthetic data only**. All claims, policies, documents, claim and policy IDs and users are fabricated, and none relate to any real person or insurer.
+This project uses **synthetic data only**: the course's example CSVs and text generated from them. None of it is production data or relates to a real insurer.
 
 ## Author
 
