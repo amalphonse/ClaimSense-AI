@@ -263,18 +263,9 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 Pick an adjuster to see the claims assigned to them. Other claims are refused, and every access is written to `logs/audit.jsonl`. **The sign-in checks no password**: it is a stand-in until Milestone 4, so run the viewer on your own machine only.
 
-## Next: Milestone 2
+## Milestone 2: statement of work, pricing and architecture (in progress)
 
-Turn the discovery findings into a contract, a price and a design:
-- a two-page statement of work
-- an architecture diagram with the code/model boundary marked
-- a pricing model with its assumptions stated
-- a five-item risk register
-- typed input/output contracts for all three client systems
-- synthetic data shapes
-- a provisioned AWS account
-
----
+Drafts are in [`docs/m2/`](docs/m2/README.md), with typed contracts in `contracts/`. The cloud account is not yet provisioned.
 
 ## Data notice
 
