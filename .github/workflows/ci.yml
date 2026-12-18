@@ -1,0 +1,107 @@
+# Change control: tests -> image -> evaluation gate -> publish.
+# The publish job needs the gate, so a failing evaluation means no image is pushed.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Offline tests (stand-in model, no API key)
+        run: python -m pytest -q
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t claimsense:ci .
+      - name: Save the exact image that will be gated and published
+        run: docker save claimsense:ci -o claimsense-image.tar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: image
+          path: claimsense-image.tar
+          retention-days: 3
+
+  eval-gate:
+    needs: image
+    runs-on: ubuntu-latest
+    env:
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      CLAIMSENSE_MODEL: ${{ vars.CLAIMSENSE_MODEL }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: image
+      - run: docker load -i claimsense-image.tar
+      - name: The model is required
+        run: |
+          if [ -z "$OPENAI_API_KEY" ]; then
+            echo "::error::OPENAI_API_KEY secret is not available, so the evaluation cannot run and the gate fails."
+            exit 1
+          fi
+      - name: Evaluation gate on the seed cases (live model)
+        run: |
+          mkdir -p reports && chmod 777 reports
+          docker run --rm -e OPENAI_API_KEY -e CLAIMSENSE_MODEL \
+            -v "$PWD/reports:/srv/reports" claimsense:ci \
+            python -m pipeline.evaluate --out reports/eval
+      - name: Evaluation gate on the held-out cases (live model, same thresholds)
+        run: |
+          docker run --rm -e OPENAI_API_KEY -e CLAIMSENSE_MODEL -e CLAIMSENSE_DATA_DIR=data/holdout \
+            -v "$PWD/reports:/srv/reports" claimsense:ci \
+            python -m pipeline.evaluate --cases evals/holdout_cases.jsonl --out reports/holdout
+      - name: Show the reports
+        if: always()
+        run: cat reports/eval.md reports/holdout.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-reports
+          path: reports/
+
+  publish:
+    needs: eval-gate
+    # Only from main, and only once an ECR repository is configured (repository variables, see docs/m3).
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && vars.ECR_REPOSITORY != ''
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: image
+      - run: docker load -i claimsense-image.tar
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Push the image that passed the gate
+        run: |
+          IMAGE="${{ steps.ecr.outputs.registry }}/${{ vars.ECR_REPOSITORY }}"
+          docker tag claimsense:ci "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:${{ github.sha }}"

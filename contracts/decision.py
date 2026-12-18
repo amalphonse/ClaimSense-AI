@@ -40,6 +40,8 @@ class ModelFindings(Contract):
     draft_outcome: Outcome
     reasoning: str = Field(min_length=1)
     evidence: List[Evidence] = Field(min_length=1)
+    fraud_inconsistencies: List[str] = []
+    missing_evidence: List[str] = []
 
 
 class DecisionResponse(Contract):
@@ -58,12 +60,18 @@ class DecisionResponse(Contract):
         if self.decision_source is DecisionSource.FALLBACK:
             if self.outcome is not Outcome.ESCALATE:
                 raise ValueError('a fallback can only escalate')
-        elif findings is None:
-            raise ValueError('model findings are required unless this is a fallback')
-        if self.decision_source is DecisionSource.MODEL and findings.draft_outcome is not self.outcome:
-            raise ValueError('a MODEL decision must equal the model draft')
-        if not self.code_facts.in_policy_period and self.outcome is not Outcome.DENY \
-                and self.decision_source is not DecisionSource.FALLBACK:
+            if findings is not None:
+                raise ValueError('a fallback has no model findings')
+            if not self.code_facts.in_policy_period:
+                raise ValueError('outside the policy period code decides, so this cannot be a fallback')
+        if self.decision_source is DecisionSource.MODEL:
+            if findings is None:
+                raise ValueError('a MODEL decision needs model findings')
+            if findings.draft_outcome is not self.outcome:
+                raise ValueError('a MODEL decision must equal the model draft')
+        if self.decision_source is DecisionSource.CODE_RULE and not self.rules_applied:
+            raise ValueError('a CODE_RULE decision must name the rule applied')
+        if not self.code_facts.in_policy_period and self.outcome is not Outcome.DENY:
             raise ValueError('outside the policy period the outcome is DENY')
         blocked = (self.code_facts.injury_reported or self.code_facts.total_loss_threshold_met
                    or self.code_facts.vehicle_history_flag)

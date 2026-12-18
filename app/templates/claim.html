@@ -22,6 +22,48 @@
 </section>
 
 <section class="card">
+  <h2>Co-pilot first decision</h2>
+  {% if not decision %}
+  <p class="muted">A draft for the adjuster to confirm or override. It is never final.</p>
+  <form method="post" action="/claims/{{ claim.claim_id }}/decision"><button>Run co-pilot</button></form>
+  {% else %}
+  {% set r = decision.response %}
+  <p><strong style="font-size:1.4rem">{{ r.outcome.value }}</strong>
+    {% if r.decision_source.value == 'MODEL' %}<span class="tag" style="color:#c2410c;border-color:#c2410c">MODEL</span> produced by the model
+    {% elif r.decision_source.value == 'CODE_RULE' %}<span class="tag">CODE RULE</span> set by a deterministic rule: {{ r.rules_applied|join(', ') }}
+    {% else %}<span class="warn">FALLBACK</span> <span class="warn">no usable model output, so this claim goes to an adjuster</span>{% endif %}
+    · status: {{ r.status }}</p>
+  {% if r.decision_source.value == 'FALLBACK' %}
+  <p class="warn">{% if not model_ready %}No OpenAI key is configured. {% endif %}This is not a model verdict.
+    {% if decision.errors %}({{ decision.errors|join('; ') }}){% endif %}</p>
+  {% endif %}
+  <div class="scroll"><table>
+    <tr><th><span class="tag">CODE</span> Facts</th><th><span class="tag" style="color:#c2410c;border-color:#c2410c">MODEL</span> Findings</th></tr>
+    <tr>
+      <td>
+        Policy period: {{ 'within' if r.code_facts.in_policy_period else 'OUTSIDE' }}<br>
+        Estimate: {{ r.code_facts.estimate_percent_of_value }}% of value{% if r.code_facts.total_loss_threshold_met %} (threshold met){% endif %}<br>
+        Injury reported: {{ 'yes' if r.code_facts.injury_reported else 'no' }}<br>
+        Vehicle-history flag: {{ 'yes' if r.code_facts.vehicle_history_flag else 'no' }}<br>
+        {% if r.code_facts.indicative_amount_usd is not none %}Indicative amount after deductible: {{ r.code_facts.indicative_amount_usd|usd }}{% endif %}
+      </td>
+      <td>
+        {% if r.model_findings %}
+        <p>{{ r.model_findings.reasoning }}</p>
+        {% if r.model_findings.draft_outcome != r.outcome %}<p class="warn">Model draft was {{ r.model_findings.draft_outcome.value }}; code changed it.</p>{% endif %}
+        {% if r.model_findings.fraud_inconsistencies %}<p><b>Inconsistencies:</b></p><ul>{% for i in r.model_findings.fraud_inconsistencies %}<li>{{ i }}</li>{% endfor %}</ul>{% endif %}
+        <p><b>Cited:</b> {% for e in r.model_findings.evidence %}{{ e.ref }}{{ ', ' if not loop.last }}{% endfor %}</p>
+        {% if r.model_findings.missing_evidence %}<p class="warn">Missing: {{ r.model_findings.missing_evidence|join('; ') }}</p>{% endif %}
+        {% else %}<span class="muted">No model findings.</span>{% endif %}
+      </td>
+    </tr>
+  </table></div>
+  <p class="muted">Clauses retrieved: {{ r.retrieved_clause_ids|join(', ') }} · model: {{ decision.model }} · {{ '%.1f'|format(decision.seconds) }} s</p>
+  <form method="post" action="/claims/{{ claim.claim_id }}/decision"><button>Run again</button></form>
+  {% endif %}
+</section>
+
+<section class="card">
   <h2>Claim</h2>
   <p>{{ claim.incident_description }}</p>
   <table>

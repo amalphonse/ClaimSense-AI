@@ -2,7 +2,7 @@
 
 A claims adjudication co-pilot for a motor insurer, built as a five-week forward-deployed engineering
 course capstone. The brief and grading rubric are in `CLAIMSENSE-CAPSTONE.pdf`; read it before planning
-a milestone. Milestone 1 (discovery) is done and a development claims viewer exists. No agent code yet.
+a milestone. Milestone 1 (discovery) is done and a development claims viewer exists. The decision pipeline (`pipeline/`) is built and tested offline.
 
 ## Fixed constraints (from the brief, not open to design)
 
@@ -19,12 +19,14 @@ data-access service, containers, CI with an evaluation gate, AWS. Python 3.12+.
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/uvicorn app.main:app --reload          # viewer on http://127.0.0.1:8000
-.venv/bin/python -m pytest -q
+.venv/bin/python -m pytest -q                      # offline: a stand-in model, no key needed
+docker compose up --build                          # the whole stack, http://127.0.0.1:8000
+.venv/bin/python -m pipeline.evaluate              # evaluation gate; live model, needs OPENAI_API_KEY in .env
 python3 scripts/generate_synthetic.py            # rebuild data/generated/
 jupyter notebook notebooks/ClaimSense_M1_Discovery.ipynb   # Run All: rebuilds M1 documents and evals
 ```
 
-This machine has only Python 3.9 and no Jupyter (as of 2026-12-02), so keep `app/` and `scripts/` 3.9-compatible.
+The venv is Python 3.12 (Homebrew). Jupyter is not installed.
 
 ## Layout
 
@@ -33,7 +35,10 @@ This machine has only Python 3.9 and no Jupyter (as of 2026-12-02), so keep `app
 | `data/claimsense_*.csv` | Course example data: 20 claims, 15 policies, 74 document records |
 | `data/generated/` | Clause wording and document text, output of `scripts/generate_synthetic.py` |
 | `app/` | FastAPI viewer. `repository.py` holds data access, entitlement, audit and code checks |
-| `tests/` | Viewer tests |
+| `pipeline/` | Retrieval, three agents, verifier, runner and the evaluation gate |
+| `contracts/` | Typed models for the client systems and the decision response |
+| `tests/` | Offline tests; `tests/stubs.py` holds the stand-in models |
+| `data/holdout/`, `evals/holdout_cases.jsonl` | Held-out claims and cases, run only after prompts are frozen |
 | `evals/m1_seed_cases.jsonl` | 28 seed eval cases with proposed gold labels |
 | `docs/charter/`, `DECISIONS.md` | Milestone 1 documents and decision log |
 | `notebooks/` | Source of the Milestone 1 documents and evals |
@@ -48,6 +53,9 @@ This machine has only Python 3.9 and no Jupyter (as of 2026-12-02), so keep `app
   dated, with rejected alternatives. Supersede old entries; do not rewrite them.
 - Do not change an eval label or `must_not` to make the system pass. Labels follow `ADR-009`.
 - The system must never read `evals/` at run time, and prompts must not be tuned to the planted clues.
+- Never tune prompts or rules to the held-out cases. Freeze first (`PROMPT_VERSION`), run, report the result.
+- Keep `.env` and API keys out of the repo, logs and chat. Never print or read a `.env`.
+- Model input is redacted (names, VINs) and agents have no tools. Model output is untrusted until the verifier passes it.
 
 ## Access rules (ADR-004, ADR-010)
 

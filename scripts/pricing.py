@@ -2,14 +2,15 @@
 """Pricing model for docs/m2/pricing.md. Change an assumption here, re-run, and copy the tables across."""
 
 # Model list prices, USD per 1M tokens (input, output), standard tier.
-# Read from https://developers.openai.com/api/docs/pricing on 2026-12-03.
-MODEL_PRICES = {'gpt-6-luna': (0.10, 0.50), 'gpt-6.2-sol': (2.00, 10.00), 'gpt-6.2-astra': (8.00, 40.00)}
-BASE_MODEL = 'gpt-6.2-sol'
+# gpt-6 prices read from https://developers.openai.com/api/docs/pricing on 2026-12-03; gpt-4.1-mini from the
+# OpenRouter model list on 2026-12-12 (the program key reaches models through OpenRouter, not OpenAI directly).
+MODEL_PRICES = {'gpt-4.1-mini': (0.40, 1.60), 'gpt-6-luna': (0.10, 0.50), 'gpt-6.2-sol': (2.00, 10.00), 'gpt-6.2-astra': (8.00, 40.00)}
+BASE_MODEL = 'gpt-4.1-mini'
 LAMBDA_GB_SECOND = 0.0000166667   # x86, us-east-1, from search results; free tier ignored
 
 # Assumptions
 CLAIMS_PER_MONTH = 2000
-CALLS_PER_CLAIM = 3               # coverage, fraud, draft decision
+CALLS_PER_CLAIM = 9               # coverage, fraud, draft decision, three agreeing passes (ADR-019)
 INPUT_TOKENS, OUTPUT_TOKENS = 6000, 1500   # per call, output includes reasoning tokens
 RETRY_FACTOR = 1.2
 EVAL_CASES, EVAL_RUNS_PER_MONTH = 150, 20

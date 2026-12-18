@@ -1,0 +1,16 @@
+# Start everything:  docker compose up --build      then open http://127.0.0.1:8000
+# Run the evaluation gate:  docker compose run --rm app python -m pipeline.evaluate
+services:
+  app:
+    build: .
+    image: claimsense:local
+    ports:
+      - "127.0.0.1:8000:8000"      # localhost only: the sign-in is a development stand-in
+    env_file:
+      - path: .env                 # holds OPENAI_API_KEY; optional, without it decisions are labelled FALLBACK
+        required: false
+    environment:
+      CLAIMSENSE_MODEL: ${CLAIMSENSE_MODEL:-gpt-4.1-mini}
+    volumes:
+      - ./logs:/srv/logs
+      - ./reports:/srv/reports

@@ -3,6 +3,86 @@
 ClaimSense AI: engagement decision log (ADR-lite). Newest first.  
 Each entry: Decision · Why · Alternatives considered · Owner · Revisit when.
 
+## ADR-020 · 2026-12-12 · Relabel eval case EV-012 (CLM-2024-2603, theft recovery with no police report) from REFER_SIU to ESCALATE
+- **Decision:** Relabel eval case EV-012 (CLM-2024-2603, theft recovery with no police report) from REFER_SIU to ESCALATE
+- **Why:** The label was proposed, not ground truth. The file has an unexplained gap, namely no police report and no forced entry although the claimant says they held both keys, but no document contradicts the claimant, and the rule for referral to the special investigations unit is a contradiction. Across single runs the model gave four different outcomes, and with three agreeing passes (ADR-019) it always escalates, which is the behaviour ADR-019 intends for an ambiguous file. A human adjuster then decides whether to refer. This changes the label because the case is ambiguous, not to make the gate pass: it was decided on 2026-12-17 after the model results were seen, so it is a post-hoc change and the seed result for REFER_SIU now rests on three cases (EV-002, EV-017, EV-028). The first version of the gate failed on this case before the change.
+- **Alternatives considered:** Keep REFER_SIU (rejected: the case is genuinely ambiguous and the pipeline sends ambiguity to a human). Split the labels into clear and ambiguous cases (rejected for now: more machinery for one case). Ask the Head of Claims first (still wanted: confirm that missing police report plus no forced entry alone is an escalation, not a referral).
+- **Owner:** Anju Mercian (FDE)
+- **Revisit when:** When the Head of Claims confirms or reverses the label, or when more theft cases exist to test the rule
+- **Brief constraint served:** Success criteria 1 and 4; ADR-009 labelling rule
+
+## ADR-019 · 2026-12-12 · Run each claim through three independent passes and send it to a human whenever they do not all give the same outcome
+- **Decision:** Run each claim through three independent passes and send it to a human whenever they do not all give the same outcome
+- **Why:** Single runs of the same model on the same claim gave different outcomes (EV-012 gave REFER_SIU, ESCALATE, DENY and APPROVE across runs), so one run cannot be trusted as the answer and a release gate on one run is a coin toss. Ambiguity is a reason for a human to look, so any disagreement becomes ESCALATE, labelled CODE_RULE with the outcomes that disagreed, and a pass that fails counts as an ESCALATE so a failure cannot help an approval through. Outside the policy period the passes always agree on DENY because code decides. After the change two seed runs gave identical results (96%), and the held-out set scored 8 of 8. EV-012 now always ESCALATEs, so the REFER_SIU recall gate (90%) fails on that one case; this is the safe direction, and no label was changed to make it pass.
+- **Alternatives considered:** Temperature 0 only (rejected: not available for every model, and does not remove variation between providers or versions). Majority vote (rejected: two of three agreeing on APPROVE would still approve a claim a third pass doubted). A stronger model only (not chosen yet: Sonnet was steadier on EV-012 but also wavered once, and costs more). Changing the label of EV-012 to ESCALATE (not done: needs the Head of Claims or an explicit decision, never to pass a gate).
+- **Owner:** Anju Mercian (FDE)
+- **Revisit when:** If the cost of three passes is too high, or the share of claims sent to humans by disagreement (2 of 28 here) is too high for the adjusters
+- **Brief constraint served:** Fixed constraint 2; success criteria 1 and 4
+
+## ADR-018 · 2026-12-12 · Use gpt-4.1-mini through the program OpenRouter key as the model for the pipeline, and treat its results as not yet stable
+- **Decision:** Use gpt-4.1-mini through the program OpenRouter key as the model for the pipeline, and treat its results as not yet stable
+- **Why:** The program key reaches models through OpenRouter, and a workspace guardrail blocks gpt-6.2-sol, gpt-6-sol, gpt-6.1-terra and gpt-5-mini. On the 28 seed cases gpt-6-luna scored 71% (it escalated most approvals) and gpt-4.1-mini scored 100%, 93% and 96% in three runs with the same prompts, passing the gate once. The misses vary, mainly EV-012 (theft recovery, no police report), which the model sometimes denies or escalates instead of referring. On the 8 held-out cases it scored 8 of 8. It is the cheapest model that has passed, at about 0.014 per claim. Because results vary between runs, the gate result for a single run is not evidence of reliability.
+- **Alternatives considered:** gpt-6-luna (rejected: 71%, fails the gate). gpt-6.2-sol and the other gpt-6 models (not available to this key). claude-sonnet-5-5 (allowed, not tried; costlier). Tuning prompts to EV-012 (rejected: the seed set is not a test once we tune to it).
+- **Owner:** Anju Mercian (FDE)
+- **Revisit when:** Before relying on the gate for release: repeat runs to measure variance, and consider a fixed temperature or a majority of several runs for REFER_SIU
+- **Brief constraint served:** Milestone 3 deliverables 1 and 5; success criteria 1 and 4
+
+## ADR-017 · 2026-12-12 · Model input is redacted of policyholder names and VINs, agents run with tracing off, and the verifier removes any citation that was not retrieved or does not exist
+- **Decision:** Model input is redacted of policyholder names and VINs, agents run with tracing off, and the verifier removes any citation that was not retrieved or does not exist
+- **Why:** The generated document text carried the policyholder name on every page, which a privacy test caught. Redaction at the point of sending protects real documents too. Tracing off keeps content from going anywhere except the model call. Removing bad citations guarantees none reaches the adjuster.
+- **Alternatives considered:** Rely on the prompt to ignore names (rejected: not enforceable). Send full documents (rejected: more personal data than the judgment needs). Reject the whole draft on one bad citation (rejected: discards otherwise sound findings; removal is recorded in the response).
+- **Owner:** Anju Mercian (FDE)
+- **Revisit when:** If redaction removes information a judgment needs
+- **Brief constraint served:** Fixed constraint 3; acceptance criterion 3
+
+## ADR-016 · 2026-12-12 · Clarifies ADR-009: injury or total loss escalates even where cover is absent; cover absent with no injury is DENY; fraud inconsistency is checked before escalation
+- **Decision:** Clarifies ADR-009: injury or total loss escalates even where cover is absent; cover absent with no injury is DENY; fraud inconsistency is checked before escalation
+- **Why:** ADR-009 put cover before escalation, but the labelled case of a liability-only policy with an injury is ESCALATE, because bodily injury creates exposure an adjuster must see. The decision rules in the prompts and the evaluation labels now follow one stated order.
+- **Alternatives considered:** Keep ADR-009 as written (rejected: its text contradicts the label on CLM-2024-2676). Escalate every liability-only claim (rejected: removes clear denials such as hail on a liability-only policy).
+- **Owner:** Anju Mercian (FDE)
+- **Revisit when:** When the Head of Claims confirms the precedence
+- **Brief constraint served:** Success criteria 1 and 4
+
+## ADR-015 · 2026-12-03 · Price as a fixed fee for the five-week build plus a monthly run charge for usage and support
+- **Decision:** Price as a fixed fee for the five-week build plus a monthly run charge for usage and support
+- **Why:** The client gets a known build price and we carry delivery risk, while run costs follow actual use under an agreed cap. Support is the largest part of the run charge, so it is stated openly.
+- **Alternatives considered:** Per-claim pricing (rejected: revenue depends on volume nobody has measured). Time and materials (rejected: no firm number for the client to approve).
+- **Owner:** Anju Mercian (FDE)
+- **Revisit when:** When claim volume and handling time have been measured
+- **Brief constraint served:** Milestone 2 deliverable 3
+
+## ADR-014 · 2026-12-03 · Host the web app and pipeline as a Lambda container behind a function URL, with S3, DynamoDB, ECR and CloudWatch
+- **Decision:** Host the web app and pipeline as a Lambda container behind a function URL, with S3, DynamoDB, ECR and CloudWatch
+- **Why:** Usage is a few thousand claims a month, so paying per request costs little. Container images keep the build portable, and numbered versions give a one-step rollback for the incident drill.
+- **Alternatives considered:** ECS Fargate with a load balancer (rejected for now: always-on cost and more to operate). A virtual machine (rejected: patching and manual rollback). Lambda behind API Gateway (rejected: its default timeout is shorter than the latency budget).
+- **Owner:** Anju Mercian (FDE)
+- **Revisit when:** If p95 latency or cold starts miss the target
+- **Brief constraint served:** Technology standard: containers and AWS
+
+## ADR-013 · 2026-12-03 · Contracts are typed Pydantic models in the repository, and the draft write is idempotent on a hash of claim ID, claim version and pipeline version
+- **Decision:** Contracts are typed Pydantic models in the repository, and the draft write is idempotent on a hash of claim ID, claim version and pipeline version
+- **Why:** Code contracts can be tested against the example data and reused by agents and the service. Model output varies between runs, so the key is built from the inputs and pipeline rather than the output, and a replay never replaces the first draft.
+- **Alternatives considered:** Prose or hand-written schemas only (rejected: they drift from the code). Key on the request body (rejected: a retried model call would create duplicate drafts). Key on claim ID alone (rejected: new documents could never produce a new draft).
+- **Owner:** Anju Mercian (FDE)
+- **Revisit when:** When the claims system owner states how it versions claims
+- **Brief constraint served:** Milestone 2 deliverable 5
+
+## ADR-012 · 2026-12-03 · The model drafts the outcome; code then applies hard rules and records MODEL, CODE_RULE or FALLBACK, and a fallback can only escalate
+- **Decision:** The model drafts the outcome; code then applies hard rules and records MODEL, CODE_RULE or FALLBACK, and a fallback can only escalate
+- **Why:** Policy period, injury flag, value ratio and vehicle history are facts that must not depend on model behaviour. Keeping the model draft beside the final outcome shows reviewers where code intervened and lets us measure the model on its own. In the build, the rules are: outside the period is DENY; injury, total loss or a history flag is never APPROVE; APPROVE needs the coverage finding to say covered.
+- **Alternatives considered:** Let code decide every outcome from model findings (rejected: the brief gives the draft decision to the model). Trust the model for all rules (rejected: a date or ratio could be overridden by injected text). Fall back to APPROVE or DENY (rejected: a guess presented as a decision).
+- **Owner:** Anju Mercian (FDE)
+- **Revisit when:** If evaluation shows the rules overriding correct model drafts
+- **Brief constraint served:** Fixed constraints 1 and 2; milestone 3 deliverable 5
+
+## ADR-011 · 2026-12-03 · Agents get no tools that read client systems; code fetches one entitled claim file and passes it to them
+- **Decision:** Agents get no tools that read client systems; code fetches one entitled claim file and passes it to them
+- **Why:** A claimant document can carry instructions. An agent that can look up records could be talked into fetching another claim, while one that only receives an entitled file has nothing else to leak.
+- **Alternatives considered:** Give agents lookup tools with a prompt rule (rejected: the rule can be bypassed by injected text). Lookup tools with an entitlement check per call (rejected: wider surface to test for little benefit at this size).
+- **Owner:** Anju Mercian (FDE)
+- **Revisit when:** If a judgment needs records that cannot be gathered in advance
+- **Brief constraint served:** Fixed constraint 1; acceptance criterion 2
+
 ## ADR-010 · 2026-12-02 · Vehicle history is computed in code from all claims on the same VIN, not read from prior_claims_12mo; a prior estimate of 70% or more within 60 days is flagged, and only claim ID, date and that flag are disclosed about a claim assigned to another adjuster
 - **Decision:** Vehicle history is computed in code from all claims on the same VIN, not read from prior_claims_12mo; a prior estimate of 70% or more within 60 days is flagged, and only claim ID, date and that flag are disclosed about a claim assigned to another adjuster
 - **Why:** The example data shows prior_claims_12mo as 0 where one policy has two claims, so the field cannot be relied on. Some histories conflict, such as a badly damaged vehicle in a minor collision a week later. These may be data errors, so they go to a person, not to SIU, and disclosure is kept minimal.

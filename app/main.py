@@ -10,6 +10,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
 from app import repository as repo
+from pipeline import agents, runner as pipeline_runner
 
 app = FastAPI(title='ClaimSense claims viewer')
 templates = Jinja2Templates(directory=str(Path(__file__).parent / 'templates'))
@@ -28,6 +29,12 @@ def page(request, name, status_code=200, **context):
     response = templates.TemplateResponse(request, name, context, status_code=status_code)
     response.headers['Cache-Control'] = 'no-store'
     return response
+
+
+@app.get('/healthz')
+def healthz():
+    """For the container health check. Returns no claim data."""
+    return {'status': 'ok'}
 
 
 @app.get('/login', response_class=HTMLResponse)
@@ -72,4 +79,18 @@ def claim_detail(request: Request, claim_id: str):
     if not granted:
         # Same answer for "not yours" and "does not exist", so claim IDs cannot be probed.
         return page(request, 'refused.html', status_code=403)
-    return page(request, 'claim.html', **repo.claim_file(claim_id))
+    return page(request, 'claim.html', decision=None, **repo.claim_file(claim_id))
+
+
+@app.post('/claims/{claim_id}/decision', response_class=HTMLResponse)
+async def run_decision(request: Request, claim_id: str):
+    """Entitlement is checked, and audited, before the file is read or any model is called."""
+    user = current_user(request)
+    if user is None:
+        repo.audit(None, 'run_decision', claim_id, False)
+        return RedirectResponse('/login', status_code=303)
+    run = await pipeline_runner.decide(claim_id, user, getattr(request.app.state, 'runner', None))
+    if run is None:
+        return page(request, 'refused.html', status_code=403)
+    return page(request, 'claim.html', decision=run, model_ready=agents.api_key_present(),
+                **repo.claim_file(claim_id))

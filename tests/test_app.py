@@ -71,3 +71,31 @@ def test_pending_documents_have_no_text():
     for claim_id in repo.CLAIMS:
         for document in repo.claim_file(claim_id)['documents']:
             assert (document['text'] is None) == (document['ocr_status'] == 'Pending')
+
+
+def test_decision_panel_labels_the_source(audit_log):
+    from tests import stubs
+    app.state.runner = stubs.StubRunner(stubs.coverage(), stubs.fraud(), stubs.decision('APPROVE'))
+    try:
+        text = signed_in('alice').post('/claims/CLM-2024-1800/decision').text
+    finally:
+        app.state.runner = None
+    assert 'APPROVE' in text and 'produced by the model' in text and 'PENDING_ADJUSTER_CONFIRMATION' in text
+
+
+def test_decision_refused_for_another_adjusters_claim_runs_nothing(audit_log):
+    from tests import stubs
+    stub = stubs.StubRunner(stubs.coverage(), stubs.fraud(), stubs.decision('APPROVE'))
+    app.state.runner = stub
+    try:
+        response = signed_in('bob').post('/claims/CLM-2024-1800/decision')
+    finally:
+        app.state.runner = None
+    assert response.status_code == 403 and stub.calls == 0 and 'Morrison' not in response.text
+    assert records(audit_log)[-1]['action'] == 'run_decision' and records(audit_log)[-1]['result'] == 'DENIED'
+
+
+def test_decision_without_a_key_is_a_labelled_fallback(audit_log, monkeypatch):
+    monkeypatch.delenv('OPENAI_API_KEY', raising=False)
+    text = signed_in('alice').post('/claims/CLM-2024-1800/decision').text
+    assert 'FALLBACK' in text and 'not a model verdict' in text

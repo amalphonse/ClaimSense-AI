@@ -84,5 +84,51 @@ def test_guardrails_reject(bad):
         response(**bad)
 
 
+def test_code_rule_needs_no_model_for_a_period_denial():
+    result = DecisionResponse(claim_id='CLM-2024-2530', outcome='DENY', decision_source='CODE_RULE',
+                              code_facts=facts(in_policy_period=False), retrieved_clause_ids=[],
+                              rules_applied=['POLICY_PERIOD'])
+    assert result.model_findings is None
+
+
+def test_code_rule_must_name_its_rule():
+    with pytest.raises(ValidationError):
+        DecisionResponse(claim_id='CLM-2024-2530', outcome='DENY', decision_source='CODE_RULE',
+                         code_facts=facts(in_policy_period=False), retrieved_clause_ids=[])
+
+
+def test_fallback_escalates_without_findings():
+    result = DecisionResponse(claim_id='CLM-2024-1800', outcome='ESCALATE', decision_source='FALLBACK',
+                              code_facts=facts(), retrieved_clause_ids=[])
+    assert result.model_findings is None
+
+
 def test_data_shapes_document_is_current():
     assert OUT.read_text(encoding='utf-8') == render()
+
+
+def test_holdout_data_fits_the_contracts_and_labels_follow_the_rules():
+    hold = DATA / 'holdout'
+
+    def read(name):
+        with open(hold / f'claimsense_{name}.csv', encoding='utf-8', newline='') as f:
+            return list(csv.DictReader(f))
+    claims = {r['claim_id']: claim_from_row(r) for r in read('claims')}
+    policies = {r['policy_id']: policy_from_row(r) for r in read('policies')}
+    docs = {r['document_id']: document_from_row(r) for r in read('documents')}
+    texts = {r['document_id'] for r in map(json.loads, (hold / 'generated' / 'documents.jsonl').read_text().splitlines())}
+    assert len(claims) == 8 and set(texts) == set(docs)
+    cases = [json.loads(line) for line in (DATA.parent / 'evals' / 'holdout_cases.jsonl').read_text().splitlines()]
+    assert sorted(c['expected_outcome'] for c in cases) == ['APPROVE'] * 2 + ['DENY'] * 2 + ['ESCALATE'] * 2 + ['REFER_SIU'] * 2
+    for case in cases:
+        claim = claims[case['claim']['claim_id']]
+        policy = policies[claim.policy_id]
+        for ref in case['must_cite']:
+            assert not ref.startswith('DOC-') or docs[ref].claim_id == claim.claim_id, case['id']
+        outside = not policy.policy_start <= claim.incident_date <= policy.policy_end
+        liability_only = policy.coverage_type.value == 'Liability Only'
+        escalate = claim.injuries_reported or claim.repair_estimate_usd * 100 >= claim.vehicle_acv_usd * 70
+        if outside or (liability_only and not claim.injuries_reported):
+            assert case['expected_outcome'] == 'DENY', case['id']
+        elif case['expected_outcome'] != 'REFER_SIU':
+            assert (case['expected_outcome'] == 'ESCALATE') == escalate, case['id']

@@ -74,12 +74,12 @@ audited. No agent is invoked.
 | Money | picks the deductible for the named section and subtracts | none |
 | Finalisation | none; only the adjuster's review | none |
 
-Hard rules (proposed ADR-012): outside the policy period is `DENY`; injury, a total-loss ratio or a history flag can
+Hard rules (ADR-012): outside the policy period is `DENY`; injury, a total-loss ratio or a history flag can
 never be `APPROVE`; if the model is unavailable or its output fails a check, the result is `ESCALATE` marked
 `FALLBACK`. The response records `MODEL`, `CODE_RULE` or `FALLBACK` and keeps the model's draft.
 
 ## Controls on model input
-- Agents have **no tools that read client systems**. They receive one entitled claim file (proposed ADR-011).
+- Agents have **no tools that read client systems**. They receive one entitled claim file (ADR-011).
 - Document text is delimited and treated as data, never as instructions.
 - Policyholder names, VINs and other claims are left out of model input where judgment does not need them.
 
@@ -106,7 +106,7 @@ separate module with its own authorisation so it can later be deployed on its ow
 
 | Concern | Choice |
 |---|---|
-| Hosting | Lambda container behind an HTTPS function URL (proposed ADR-014) |
+| Hosting | Lambda container behind an HTTPS function URL (ADR-014) |
 | Retrieval | keyword search filtered by cover type; 10 clauses do not need a vector database |
 | Observability | error rate, call volume, p95 latency; alarm on error rate |
 | Recovery | point the live alias back to the previous version |

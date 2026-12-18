@@ -1,0 +1,25 @@
+document_id,claim_id,document_type,description,upload_date,page_count,ocr_status,uploaded_by
+DOC-10101,CLM-2024-4001,FNOL_FORM,First Notice of Loss — claimant intake form,2024-02-12,2,Completed,alice
+DOC-10102,CLM-2024-4001,POLICE_REPORT,Police incident report or HPD reference number,2024-02-13,2,Completed,alice
+DOC-10103,CLM-2024-4001,REPAIR_ESTIMATE,Body shop repair estimate with parts and labour breakdown,2024-02-14,2,Completed,alice
+DOC-10201,CLM-2024-4002,FNOL_FORM,First Notice of Loss — claimant intake form,2024-01-29,2,Completed,bob
+DOC-10202,CLM-2024-4002,POLICE_REPORT,Police incident report or HPD reference number,2024-01-30,2,Completed,bob
+DOC-10203,CLM-2024-4002,REPAIR_ESTIMATE,Body shop repair estimate with parts and labour breakdown,2024-02-02,2,Completed,bob
+DOC-10204,CLM-2024-4002,WITNESS_STATEMENT,Written statement from third-party witness,2024-01-30,2,Completed,bob
+DOC-10301,CLM-2024-4003,FNOL_FORM,First Notice of Loss — claimant intake form,2024-02-08,2,Completed,carol
+DOC-10302,CLM-2024-4003,POLICE_REPORT,Police incident report or HPD reference number,2024-02-09,2,Completed,carol
+DOC-10303,CLM-2024-4003,REPAIR_ESTIMATE,Body shop repair estimate with parts and labour breakdown,2024-02-12,2,Completed,carol
+DOC-10401,CLM-2024-4004,FNOL_FORM,First Notice of Loss — claimant intake form,2024-02-02,2,Completed,david
+DOC-10402,CLM-2024-4004,REPAIR_ESTIMATE,Body shop repair estimate with parts and labour breakdown,2024-02-05,2,Completed,david
+DOC-10501,CLM-2024-4005,FNOL_FORM,First Notice of Loss — claimant intake form,2024-02-06,2,Completed,alice
+DOC-10502,CLM-2024-4005,POLICE_REPORT,Police incident report or HPD reference number,2024-02-06,2,Completed,alice
+DOC-10503,CLM-2024-4005,REPAIR_ESTIMATE,Body shop repair estimate with parts and labour breakdown,2024-02-03,2,Completed,alice
+DOC-10601,CLM-2024-4006,FNOL_FORM,First Notice of Loss — claimant intake form,2024-01-21,2,Completed,bob
+DOC-10602,CLM-2024-4006,POLICE_REPORT,Police incident report or HPD reference number,2024-01-29,2,Completed,bob
+DOC-10603,CLM-2024-4006,WITNESS_STATEMENT,Written statement from third-party witness,2024-01-30,2,Completed,bob
+DOC-10701,CLM-2024-4007,FNOL_FORM,First Notice of Loss — claimant intake form,2024-02-15,2,Completed,carol
+DOC-10702,CLM-2024-4007,POLICE_REPORT,Police incident report or HPD reference number,2024-02-16,2,Completed,carol
+DOC-10703,CLM-2024-4007,MEDICAL_REPORT,EMS or hospital discharge report for injury cases,2024-02-16,2,Completed,carol
+DOC-10801,CLM-2024-4008,FNOL_FORM,First Notice of Loss — claimant intake form,2024-02-19,2,Completed,eve
+DOC-10802,CLM-2024-4008,DAMAGE_PHOTOS,Photographs of vehicle damage — exterior and interior,2024-02-20,2,Completed,eve
+DOC-10803,CLM-2024-4008,REPAIR_ESTIMATE,Body shop repair estimate with parts and labour breakdown,2024-02-22,2,Completed,eve
