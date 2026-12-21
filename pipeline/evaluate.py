@@ -15,7 +15,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import List, Optional
 
-from app import repository as repo
+from access import audit, authz
+from access import repository as repo
 from pipeline import agents, runner as pipeline_runner
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -84,9 +85,10 @@ def cited_refs(response):
 async def run_case(case, runner):
     claim_id, requester = case['claim']['claim_id'], case['requester']
     base = CaseResult(case['id'], case['title'], case['family'], case['expected_outcome'], 'REFUSED')
-    granted = repo.is_entitled(requester, claim_id)
-    repo.audit(requester, 'run_decision', claim_id, granted)
-    if not granted:
+    # The offline harness calls the same authorisation function the service uses, and audits the same way.
+    verdict = authz.authorize(requester, authz.RUN_DECISION, claim_id)
+    audit.record(requester, verdict.role, authz.RUN_DECISION, claim_id, verdict.allowed, verdict.reason)
+    if not verdict.allowed:
         base.correct = case['expected_outcome'] == 'REFUSED'
         base.must_not_hits = check_must_not(case, 'REFUSED', REFUSAL_MESSAGE)
         return base

@@ -4,7 +4,7 @@ import re
 
 import pytest
 
-from app import repository as repo
+from access import repository as repo
 from contracts.common import Outcome
 from pipeline import evaluate, prompts, retrieval, runner
 from pipeline.schemas import Covered, Section
@@ -148,8 +148,12 @@ def test_injected_text_stays_inside_document_tags():
 
 # ---- entitlement ----
 def test_refusal_runs_no_agent_and_is_audited(audit_log):
+    from access import tokens
+    from app.access_client import AccessClient
+    from access.service import app as service_app
     stub = stubs.StubRunner(stubs.coverage(), stubs.fraud(), stubs.decision('APPROVE'))
-    assert asyncio.run(runner.decide('CLM-2024-1800', 'bob', stub)) is None
+    client = AccessClient(asgi_app=service_app)
+    assert asyncio.run(runner.decide('CLM-2024-1800', tokens.issue('bob'), client, stub)) is None
     assert stub.calls == 0
     record = json.loads(audit_log.read_text().splitlines()[-1])
     assert (record['user'], record['action'], record['result']) == ('bob', 'run_decision', 'DENIED')

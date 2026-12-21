@@ -23,7 +23,7 @@
   <header>
     <strong><a href="/">ClaimSense</a></strong>
     {% if user %}
-    <form method="post" action="/logout">Signed in as <b>{{ user }}</b> <button>Switch user</button></form>
+    <form method="post" action="/logout">Signed in as <b>{{ user }}</b> <span class="tag">{{ role }}</span> <button>Switch user</button></form>
     {% endif %}
   </header>
   <p class="muted">Development viewer on synthetic data. It shows the file and makes no decision.</p>

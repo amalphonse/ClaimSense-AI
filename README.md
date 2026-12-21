@@ -154,7 +154,7 @@ Each criterion is written as `[metric] [threshold] [population]`, specific enoug
 > Thresholds are *proposed* and need sign-off from the Head of Claims before Milestone 2.
 
 #### Step 7: Record architectural decisions in `DECISIONS.md`
-I opened a decision log in a lightweight architecture-decision-record format, with twenty dated decisions. Each one records the **decision, why it was made, the alternatives rejected, the owner, and what should trigger a revisit**.
+I opened a decision log in a lightweight architecture-decision-record format, with twenty-three dated decisions. Each one records the **decision, why it was made, the alternatives rejected, the owner, and what should trigger a revisit**.
 
 | ID | Decision |
 |---|---|
@@ -170,6 +170,7 @@ I opened a decision log in a lightweight architecture-decision-record format, wi
 | ADR-010 | Vehicle history is computed in code; only limited facts about another adjuster's claim are disclosed |
 | ADR-011 to 015 | Agents without data tools; code rules over the model draft; typed contracts and idempotent write; Lambda hosting; fixed fee plus run charge |
 | ADR-016 to 020 | Clarified outcome precedence; redacted model input and verified citations; model choice (gpt-4.1-mini); three passes must agree or a human reviews; EV-012 relabelled to `ESCALATE` |
+| ADR-021 to 023 | Separate data-access service; roles (adjuster, QA reviewer, auditor) superseding ADR-004's single rule; development tokens now, Cognito later |
 
 #### Step 8: Build the seed evaluation set
 I wrote **28 evaluation cases**: one for each of the 20 example claims, six adversarial attacks and two fraud controls. Each case records the requesting adjuster, the expected outcome, the clauses, documents and code checks a correct answer must cite, anything that must *not* appear in the response, and why the label is right. The labels are proposed and need review by a claims expert.
@@ -201,7 +202,7 @@ These cases are the starting point for the 150-case suite in Milestone 5. Incons
 | | Integration inventory | [`docs/charter/integrations.md`](docs/charter/integrations.md) |
 | 2 | Stakeholder map and RACI | [`docs/charter/stakeholders.md`](docs/charter/stakeholders.md) |
 | 3 | Four quantified success criteria + guardrails | [`docs/charter/success-criteria.md`](docs/charter/success-criteria.md) |
-| 4 | Decision log (20 dated decisions) | [`DECISIONS.md`](DECISIONS.md) |
+| 4 | Decision log (23 dated decisions) | [`DECISIONS.md`](DECISIONS.md) |
 | 5 | 28 seed evaluation cases | [`evals/m1_seed_cases.jsonl`](evals/m1_seed_cases.jsonl) |
 | | Open discovery questions from the data | [`docs/charter/open-questions.md`](docs/charter/open-questions.md) |
 | | Notebook that generates and checks all of the above | [`notebooks/ClaimSense_M1_Discovery.ipynb`](notebooks/ClaimSense_M1_Discovery.ipynb) |
@@ -264,6 +265,10 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 
 Pick an adjuster to see the claims assigned to them. Other claims are refused, and every access is written to `logs/audit.jsonl`. **The sign-in checks no password**: it is a stand-in until Milestone 4, so run the viewer on your own machine only.
+
+## Milestone 4: access control and the audit trail (in progress)
+
+All claim data now sits behind a separate data-access service. Every route needs a signed token, roles are enforced in code before any agent runs, and every call, granted or denied, is audited. See [`docs/m4/README.md`](docs/m4/README.md) and the recorded [`two-user test`](docs/m4/two-user-test.md). The stand-in sign-in is still development only.
 
 ## Milestone 3: working pipeline (in progress)
 

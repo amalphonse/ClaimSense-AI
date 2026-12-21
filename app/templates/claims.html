@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block body %}
-<h1>Your claims ({{ claims|length }})</h1>
+<h1>{% if role == 'qa_reviewer' %}All claims, read-only and redacted{% else %}Your claims{% endif %} ({{ claims|length }})</h1>
 <div class="scroll">
 <table>
   <tr><th>Claim</th><th>Incident</th><th>Type</th><th>Estimate</th><th>Record status</th><th>Policy period <span class="tag">CODE</span></th></tr>

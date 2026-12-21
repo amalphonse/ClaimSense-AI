@@ -25,7 +25,8 @@
   <h2>Co-pilot first decision</h2>
   {% if not decision %}
   <p class="muted">A draft for the adjuster to confirm or override. It is never final.</p>
-  <form method="post" action="/claims/{{ claim.claim_id }}/decision"><button>Run co-pilot</button></form>
+  {% if role == 'adjuster' %}<form method="post" action="/claims/{{ claim.claim_id }}/decision"><button>Run co-pilot</button></form>
+  {% else %}<p class="muted">Your role ({{ role }}) can read this claim but cannot run the co-pilot. Names and VINs are masked.</p>{% endif %}
   {% else %}
   {% set r = decision.response %}
   <p><strong style="font-size:1.4rem">{{ r.outcome.value }}</strong>

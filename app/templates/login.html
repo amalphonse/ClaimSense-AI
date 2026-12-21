@@ -1,11 +1,13 @@
 {% extends "base.html" %}
 {% block body %}
-<h1>Choose an adjuster</h1>
-<p>Stand-in sign-in: no password is checked. You will see only the claims assigned to that adjuster.</p>
+<h1>Choose a user</h1>
+<p>Stand-in sign-in: no password is checked, and the data-access service issues a short-lived token. What you can
+see depends on the role: adjusters see their own claims, the QA reviewer sees all claims read-only and redacted,
+and the auditor sees the audit trail only.</p>
 <form method="post" action="/login">
-  <label for="user">Adjuster</label>
+  <label for="user">User</label>
   <select id="user" name="user">
-    {% for name in users %}<option value="{{ name }}">{{ name }}</option>{% endfor %}
+    {% for u in users %}<option value="{{ u.user }}">{{ u.user }} ({{ u.role }})</option>{% endfor %}
   </select>
   <button>Continue</button>
 </form>

@@ -6,6 +6,7 @@ WORKDIR /srv
 COPY requirements.txt .
 RUN pip install -r requirements.txt
 
+COPY access access
 COPY app app
 COPY contracts contracts
 COPY pipeline pipeline

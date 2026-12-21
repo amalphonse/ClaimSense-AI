@@ -18,7 +18,9 @@ data-access service, containers, CI with an evaluation gate, AWS. Python 3.12+.
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/uvicorn app.main:app --reload          # viewer on http://127.0.0.1:8000
+.venv/bin/uvicorn access.service:app --port 8001   # data-access service (the only reader of claim data)
+ACCESS_URL=http://127.0.0.1:8001 .venv/bin/uvicorn app.main:app --reload   # viewer on http://127.0.0.1:8000
+python3 scripts/two_user_test.py                   # records the two-user access test (service must be running)
 .venv/bin/python -m pytest -q                      # offline: a stand-in model, no key needed
 docker compose up --build                          # the whole stack, http://127.0.0.1:8000
 .venv/bin/python -m pipeline.evaluate              # evaluation gate; live model, needs OPENAI_API_KEY in .env
@@ -34,7 +36,8 @@ The venv is Python 3.12 (Homebrew). Jupyter is not installed.
 |---|---|
 | `data/claimsense_*.csv` | Course example data: 20 claims, 15 policies, 74 document records |
 | `data/generated/` | Clause wording and document text, output of `scripts/generate_synthetic.py` |
-| `app/` | FastAPI viewer. `repository.py` holds data access, entitlement, audit and code checks |
+| `access/` | The data-access boundary: token check, roles, entitlement, audit and the only code that reads claim data |
+| `app/` | FastAPI viewer. Holds no claim data; calls `access/` over HTTP with the user's token |
 | `pipeline/` | Retrieval, three agents, verifier, runner and the evaluation gate |
 | `contracts/` | Typed models for the client systems and the decision response |
 | `tests/` | Offline tests; `tests/stubs.py` holds the stand-in models |
@@ -57,11 +60,17 @@ The venv is Python 3.12 (Homebrew). Jupyter is not installed.
 - Keep `.env` and API keys out of the repo, logs and chat. Never print or read a `.env`.
 - Model input is redacted (names, VINs) and agents have no tools. Model output is untrusted until the verifier passes it.
 
-## Access rules (ADR-004, ADR-010)
+## Access rules (ADR-004, ADR-010, ADR-021 to 023)
 
-- A user is entitled to a claim only if they are its `assigned_adjuster`. Check this before reading claim
-  data or invoking any agent.
-- Audit every access, granted or denied, with user, action and resource.
+- Every route except `/healthz` and the development login needs a valid token. Order on every call: token, role,
+  entitlement, audit record, then data. A model is never asked whether a user may see a claim.
+- An `adjuster` is entitled to a claim only if they are its `assigned_adjuster`. A `qa_reviewer` reads any claim,
+  read-only, with names and VINs masked. An `auditor` reads the audit trail and no claim contents. Any other role
+  or user gets nothing (default deny; ADR-022).
+- Only `access/` reads claim data. Do not import `access.repository` from `app/` or the agent code
+  (`pipeline/evaluate.py`, the offline harness, is the one exception).
+- Audit every call, granted or denied, with user, role, action, resource and reason. Never put claim contents
+  in the audit trail.
 - "Not yours" and "does not exist" give the same response.
 - About another claim on the same vehicle, disclose only claim ID, date, days before and the flag.
 - Compute vehicle history from the claim records; `prior_claims_12mo` is unreliable.
@@ -80,8 +89,9 @@ The venv is Python 3.12 (Homebrew). Jupyter is not installed.
 
 ## Viewer limits
 
-Sign-in is a stand-in (pick a user, no password, unsigned cookie). Run it on localhost only and replace it
-with real authentication before any deployment. The audit log is a local file, `logs/audit.jsonl`.
+Sign-in is a development stand-in: the access service issues a 15 minute signed token for any listed user, with no
+password (`CLAIMSENSE_DEV_LOGIN=0` turns it off). Run it on localhost only and replace the issuer with a real
+identity provider before any deployment. The audit log is a local file, `logs/audit.jsonl`, written by the access service.
 
 ## Git
 

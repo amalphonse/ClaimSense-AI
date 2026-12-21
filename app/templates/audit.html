@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Audit trail ({{ records|length }} most recent)</h1>
+<p class="muted">Every call is recorded, granted or denied. Records hold identifiers only, never claim contents.</p>
+<div class="scroll">
+<table>
+  <tr><th>Time</th><th>User</th><th>Role</th><th>Action</th><th>Resource</th><th>Result</th><th>Reason</th></tr>
+  {% for r in records %}
+  <tr>
+    <td>{{ r.time[:19] }}</td><td>{{ r.user }}</td><td>{{ r.role or '' }}</td><td>{{ r.action }}</td>
+    <td>{{ r.resource }}</td>
+    <td>{% if r.result == 'DENIED' %}<span class="warn">DENIED</span>{% else %}{{ r.result }}{% endif %}</td>
+    <td>{{ r.reason or '' }}</td>
+  </tr>
+  {% endfor %}
+</table>
+</div>
+{% endblock %}

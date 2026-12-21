@@ -1,4 +1,5 @@
-"""Read-only access to the example data, with entitlement and audit in code (ADR-004).
+"""Read-only access to the example data. Only the data-access service (access/service.py) and the offline
+evaluation harness import this module; the viewer and the agents never do (ADR-021).
 
 Everything computed here is deterministic. No coverage judgment is made, and the eval
 cases (which hold the gold labels) are never read.
@@ -6,11 +7,8 @@ cases (which hold the gold labels) are never read.
 import csv
 import json
 import os
-from datetime import date, datetime, timezone
+from datetime import date
 from pathlib import Path
-from typing import Optional
-
-from contracts.decision import CodeFacts
 
 ROOT = Path(__file__).resolve().parent.parent
 # CLAIMSENSE_DATA_DIR points at another folder of claims, policies and documents (used for held-out
@@ -41,16 +39,6 @@ DOCUMENTS = _read_csv('documents')
 DOCUMENT_TEXT = {r['document_id']: r['text'] for r in _read_jsonl('documents')}
 CLAUSES = _read_jsonl('policy_clauses', CLAUSE_DIR)
 USERS = sorted({c['assigned_adjuster'] for c in CLAIMS.values()})
-
-
-def audit(user, action, resource, granted):
-    """Append one record for every access attempt, granted or denied."""
-    path = Path(os.environ.get('CLAIMSENSE_AUDIT_LOG', ROOT / 'logs' / 'audit.jsonl'))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    record = {'time': datetime.now(timezone.utc).isoformat(), 'user': user, 'action': action,
-              'resource': resource, 'result': 'GRANTED' if granted else 'DENIED'}
-    with open(path, 'a', encoding='utf-8') as f:
-        f.write(json.dumps(record) + '\n')
 
 
 def is_entitled(user, claim_id):
@@ -109,32 +97,3 @@ def claim_file(claim_id):
             'history': vehicle_history(claim),
         },
     }
-
-
-def deductible_for(file, section):
-    """The deductible for the policy section a finding names. Money is code, never the model."""
-    policy = file['policy']
-    column = {'COLLISION': 'collision_deductible_usd', 'COMPREHENSIVE': 'comprehensive_deductible_usd'}.get(section)
-    if column is None or policy[column] == 'N/A':
-        return None
-    return int(policy[column])
-
-
-def indicative_amount(file, section):
-    """Repair estimate less the deductible, never below zero. None when no deductible section applies."""
-    deductible = deductible_for(file, section)
-    if deductible is None:
-        return None
-    return max(int(file['claim']['repair_estimate_usd']) - deductible, 0)
-
-
-def code_facts(file, section: Optional[str] = None):
-    """Everything about a claim that code, not a model, decides."""
-    facts = file['facts']
-    return CodeFacts(
-        in_policy_period=facts['in_period'],
-        estimate_percent_of_value=facts['estimate_percent'],
-        total_loss_threshold_met=facts['high_value'],
-        injury_reported=file['claim']['injuries_reported'] == 'Yes',
-        vehicle_history_flag=any(h['flagged'] for h in facts['history']),
-        indicative_amount_usd=indicative_amount(file, section) if section else None)

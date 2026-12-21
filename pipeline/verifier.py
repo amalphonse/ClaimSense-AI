@@ -6,7 +6,7 @@ The final outcome is one of:
   FALLBACK   no usable model output; always ESCALATE
 The model's own draft is kept beside the final outcome so reviewers can see where code intervened.
 """
-from app import repository as repo
+from pipeline import facts as code
 from contracts.common import Outcome
 from contracts.decision import (DecisionResponse, DecisionSource, Evidence, EvidenceKind, ModelFindings)
 from pipeline.schemas import Covered
@@ -70,7 +70,7 @@ def build_response(file, retrieved_ids, coverage, fraud, draft, model_name):
         else:
             rules.append('DRAFT_UNUSABLE')
 
-    facts = repo.code_facts(file)
+    facts = code.code_facts(file)
     escalation_fact = facts.injury_reported or facts.total_loss_threshold_met or facts.vehicle_history_flag
 
     if not facts.in_policy_period:
@@ -91,7 +91,7 @@ def build_response(file, retrieved_ids, coverage, fraud, draft, model_name):
             outcome, source = Outcome.ESCALATE, DecisionSource.CODE_RULE
             rules.append('APPROVE_REQUIRES_COVERAGE')
 
-    facts = repo.code_facts(file, section if outcome is Outcome.APPROVE else None)
+    facts = code.code_facts(file, section if outcome is Outcome.APPROVE else None)
     return DecisionResponse(claim_id=claim_id, outcome=outcome, decision_source=source, code_facts=facts,
                             model_findings=findings if source is not DecisionSource.FALLBACK else None,
                             retrieved_clause_ids=sorted(retrieved_ids), rules_applied=rules)

@@ -5,7 +5,7 @@ import time
 from dataclasses import dataclass, field
 from typing import List, Optional
 
-from app import repository as repo
+from access.errors import Refused
 from contracts.common import Outcome
 from contracts.decision import DecisionResponse, DecisionSource
 from pipeline import agents, prompts, retrieval, verifier
@@ -126,10 +126,14 @@ async def _decide_once(file, runner, request_text) -> DecisionRun:
     return DecisionRun(response, time.monotonic() - started, runner.model, errors)
 
 
-async def decide(claim_id, user, runner=None, request_text=None):
-    """Entitlement first, audited; returns None for a refusal, without reading or sending any claim data."""
-    granted = repo.is_entitled(user, claim_id)
-    repo.audit(user, 'run_decision', claim_id, granted)
-    if not granted:
+async def decide(claim_id, token, client, runner=None, request_text=None):
+    """Ask the data-access service for the file, then decide it.
+
+    The service checks the token, the role and entitlement, and audits the call, before it returns anything.
+    A refusal returns None and no model is ever called. An invalid token raises the client's Unauthenticated.
+    """
+    try:
+        file = await client.decision_context(token, claim_id)
+    except Refused:
         return None
-    return await decide_file(repo.claim_file(claim_id), runner, request_text)
+    return await decide_file(file, runner, request_text)

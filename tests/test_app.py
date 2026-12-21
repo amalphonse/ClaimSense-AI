@@ -3,7 +3,7 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from app import repository as repo
+from access import repository as repo
 from app.main import app
 
 
@@ -99,3 +99,24 @@ def test_decision_without_a_key_is_a_labelled_fallback(audit_log, monkeypatch):
     monkeypatch.delenv('OPENAI_API_KEY', raising=False)
     text = signed_in('alice').post('/claims/CLM-2024-1800/decision').text
     assert 'FALLBACK' in text and 'not a model verdict' in text
+
+
+def test_qa_reviewer_reads_all_claims_masked_and_cannot_run_the_copilot(audit_log):
+    client = signed_in('quinn')
+    assert all(c in client.get('/').text for c in repo.CLAIMS)
+    page = client.get('/claims/CLM-2024-1800').text
+    assert 'Morrison' not in page and '[POLICYHOLDER]' in page and 'Run co-pilot' not in page
+    assert client.post('/claims/CLM-2024-1800/decision').status_code == 403
+
+
+def test_auditor_sees_the_audit_trail_and_no_claims(audit_log):
+    signed_in('bob').get('/claims/CLM-2024-1800')                      # leaves a DENIED record
+    client = signed_in('avery')
+    trail = client.get('/', follow_redirects=True).text
+    assert 'Audit trail' in trail and 'CLM-2024-1800' in trail and 'DENIED' in trail
+    assert 'Morrison' not in trail
+    assert client.get('/claims/CLM-2024-1800').status_code == 403
+
+
+def test_adjuster_cannot_read_the_audit_trail(audit_log):
+    assert signed_in('alice').get('/audit').status_code == 403

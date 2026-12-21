@@ -6,7 +6,7 @@ the clause IDs returned here (ADR-006).
 import hashlib
 import re
 
-from app import repository as repo
+from pipeline import corpus
 from contracts.policy import Clause, ClauseSearchResponse
 
 TOP_K = 8
@@ -28,7 +28,7 @@ def search(coverage_type, query, top_k=TOP_K):
     """Clauses that apply to the cover type, best keyword match first; ties keep corpus order."""
     wanted = tokens(query)
     scored = []
-    for position, clause in enumerate(repo.CLAUSES):
+    for position, clause in enumerate(corpus.CLAUSES):
         if coverage_type not in clause['applies_to']:
             continue
         overlap = len(wanted & tokens(clause['title'] + ' ' + clause['text']))
